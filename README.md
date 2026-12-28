@@ -70,6 +70,20 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npm test
 TypeScript is kept on the 6.0 line to respect the installed TypeScript ESLint
 parser's supported range, rather than forcing incompatible peer dependencies.
 
+## Preview image CI
+
+The [preview workflow](.github/workflows/preview.yml) runs the application and
+chart checks on pushes to `staging`, then calls the pinned shared publisher to
+push a uniquely tagged image to `darkphoton-preview` in ECR. It requires the
+`AWS_PRODUCTION_ACCOUNT_ID`, `AWS_DEFAULT_REGION`, and `PREVIEW_ECR_ROLE_ARN`
+Actions variables and the configured GitHub OIDC trust. Pushing this workflow
+to `staging` triggers a real image publication after checks pass; authorize the
+publication first.
+
+This initial workflow does not run on `main` or other branches, publish a
+production image, create a release, update GitOps, or deploy the application.
+The eventual delivery workflow will add those steps separately.
+
 ## Pages and content
 
 - `/`: landing page, including `/#about` and `/#contact` navigation sublinks.
