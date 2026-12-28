@@ -84,6 +84,13 @@ This initial workflow does not run on `main` or other branches, publish a
 production image, create a release, update GitOps, or deploy the application.
 The eventual delivery workflow will add those steps separately.
 
+For manual kind registration and deployment prerequisites, including the
+private GitOps repository credential and kind node access to ECR, see the
+[application GitOps runbook](https://github.com/darkphotonllc/gitops/blob/staging/README.md#manual-kind-registration).
+For desktop Podman authentication and image pulling, see the
+[ECR runbook](https://github.com/darkphotonllc/infrastructure/blob/main/docs/operations.md#container-image-registry).
+Desktop authentication does not grant image access to kind nodes.
+
 ## Pages and content
 
 - `/`: landing page, including `/#about` and `/#contact` navigation sublinks.
