@@ -91,6 +91,35 @@ For desktop Podman authentication and image pulling, see the
 [ECR runbook](https://github.com/darkphotonllc/infrastructure/blob/main/docs/operations.md#container-image-registry).
 Desktop authentication does not grant image access to kind nodes.
 
+### kind ECR pull credential
+
+The kind values reference the `ecr-pull` Secret in the `darkphoton` namespace.
+With AWS CLI, Podman, kubectl, an authenticated AWS profile, and the namespace
+already present, preview the credential target from this repository:
+
+```sh
+bash scripts/kind-ecr-pull-secret.sh --account-id <12-digit-account-id>
+```
+
+After confirming the account, region, profile, and kind cluster, append
+`--apply` to **create or update the Kubernetes Secret**. This does not create
+the namespace or sync the application. Options `--profile` and `--region`
+override the defaults (`darkphoton-terraform` and `us-east-1`); China regions
+are not supported. The script
+verifies the authenticated AWS account and refuses to update an owned Secret
+or force a server-side apply conflict. The context name alone does not prove
+cluster identity.
+
+The helper uses a private temporary Podman auth file and removes it on normal
+exit; do not interrupt it with an uncatchable signal. It never writes the token
+to Git. The Kubernetes Secret contains credentials with the AWS identity's ECR
+permissions: restrict access and prefer a pull-only identity. ECR tokens expire
+after 12 hours; rerun the approved apply to renew them. A Secret's presence does
+not prove that a node can pull the image.
+
+Run the offline, mocked helper checks with
+`bash tests/kind-ecr-pull-secret.test.sh`.
+
 ## Pages and content
 
 - `/`: landing page, including `/#about` and `/#contact` navigation sublinks.
