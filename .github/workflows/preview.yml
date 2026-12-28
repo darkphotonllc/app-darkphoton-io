@@ -47,3 +47,22 @@ jobs:
       role-arn: ${{ vars.PREVIEW_ECR_ROLE_ARN }}
       repository: darkphoton-preview
       image-tag: ${{ format('preview-{0}-{1}', github.sha, github.run_id) }}
+
+  propose:
+    needs: publish
+    permissions:
+      contents: read
+    uses: darkphotonllc/.github/.github/workflows/propose-gitops.yml@6f11805dad7b100b6eca47aa9c1d5591bf71b1c2
+    secrets:
+      APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+    with:
+      gitops-owner: darkphotonllc
+      gitops-repository: gitops
+      base-branch: staging
+      environment: gitops-staging
+      values-file: clusters/kind/site-values.json
+      application-file: clusters/kind/site-application.json
+      chart-repository-url: https://github.com/darkphotonllc/app-darkphoton-io.git
+      image-repository: ${{ needs.publish.outputs.repository }}
+      image-digest: ${{ needs.publish.outputs.digest }}

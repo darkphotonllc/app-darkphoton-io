@@ -76,13 +76,26 @@ The [preview workflow](.github/workflows/preview.yml) runs the application and
 chart checks on pushes to `staging`, then calls the pinned shared publisher to
 push a uniquely tagged image to `darkphoton-preview` in ECR. It requires the
 `AWS_PRODUCTION_ACCOUNT_ID`, `AWS_DEFAULT_REGION`, and `PREVIEW_ECR_ROLE_ARN`
-Actions variables and the configured GitHub OIDC trust. Pushing this workflow
-to `staging` triggers a real image publication after checks pass; authorize the
-publication first.
+Actions variables and the configured GitHub OIDC trust. After publication it
+calls the pinned shared proposal workflow to open or update a GitOps PR against
+`staging`, selecting the image digest and matching chart commit.
 
-This initial workflow does not run on `main` or other branches, publish a
-production image, create a release, update GitOps, or deploy the application.
-The eventual delivery workflow will add those steps separately.
+Before pushing this workflow, configure the `gitops-staging` environment with
+`APP_CLIENT_ID` and `APP_PRIVATE_KEY` environment secrets for the existing
+cross-repository GitHub App. Its installation has write access to all
+organization repositories: a branch workflow with its private key can
+potentially use that broader access, even though the proposal requests a
+GitOps-only token. Restrict trusted branch writers and the environment. Keep
+the production App credential separate and do not define these secret names
+as repository or organization secrets, which could become fallbacks. See the
+[shared workflow contract](https://github.com/darkphotonllc/.github/blob/main/README.md#workflow-contracts).
+
+Pushing to `staging` triggers a real image publication and GitOps PR after
+checks pass; authorize both operations first. Review and merge the proposal;
+it does not deploy or sync anything. Values changes are read from Git, but a
+changed Application chart revision must also be manually reapplied to kind.
+This workflow does not run on `main` or other branches, publish a production
+image, or create a release. Those delivery steps require separate setup.
 
 For manual kind registration and deployment prerequisites, including the
 private GitOps repository credential and kind node access to ECR, see the
