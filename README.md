@@ -70,6 +70,106 @@ PLAYWRIGHT_BASE_URL=http://127.0.0.1:8080 npm test
 TypeScript is kept on the 6.0 line to respect the installed TypeScript ESLint
 parser's supported range, rather than forcing incompatible peer dependencies.
 
+## Preview image CI
+
+The [preview workflow](.github/workflows/preview.yml) runs the application and
+chart checks on pushes to `staging`, then calls the pinned shared publisher to
+push a uniquely tagged image to `darkphoton-preview` in ECR. It requires the
+`AWS_PRODUCTION_ACCOUNT_ID`, `AWS_DEFAULT_REGION`, and `PREVIEW_ECR_ROLE_ARN`
+Actions variables and the configured GitHub OIDC trust. After publication it
+calls the pinned shared proposal workflow to open or update a GitOps PR against
+`staging`, selecting the image digest and matching chart commit.
+
+Before pushing this workflow, configure the `gitops-staging` environment with
+`APP_CLIENT_ID` and `APP_PRIVATE_KEY` environment secrets for the existing
+cross-repository GitHub App. Its installation has write access to all
+organization repositories: a branch workflow with its private key can
+potentially use that broader access, even though the proposal requests a
+GitOps-only token. Restrict trusted branch writers and the environment. Keep
+the production App credential separate and do not define these secret names
+as repository or organization secrets, which could become fallbacks. See the
+[shared workflow contract](https://github.com/darkphotonllc/.github/blob/main/README.md#workflow-contracts).
+
+Pushing to `staging` triggers a real image publication and GitOps PR after
+checks pass; authorize both operations first. Review and merge the proposal;
+it does not deploy or sync anything. Values changes are read from Git, but a
+changed Application chart revision must also be manually reapplied to kind.
+This workflow does not run on `main` or other branches, publish a production
+image, or create a release. The separate
+[production workflow](.github/workflows/production.yml) is activated only
+when it is merged to `main`.
+
+### Production release prerequisites
+
+Before merging the production workflow to `main`, review branch and release
+tag protections, production OIDC trust and the publisher's exact workflow
+SHA, the reachable release baseline, and the production ECR repository.
+Create the `gitops-production` environment with branch restrictions and
+`APP_CLIENT_ID` and `APP_PRIVATE_KEY` environment secrets. The chosen App is
+shared with staging and has organization-wide repository access: its private
+key can be used beyond GitOps. Restrict its use and understand that staging and
+production do not have separate App identities.
+
+After verifying that the environment permits only trusted `main` runs, an
+operator can configure these secrets without printing the key:
+
+```sh
+gh api /apps/darkphoton-cross-repo-actions --jq .client_id |
+  gh secret set APP_CLIENT_ID --repo darkphotonllc/app-darkphoton-io --env gitops-production
+gh secret set APP_PRIVATE_KEY --repo darkphotonllc/app-darkphoton-io \
+  --env gitops-production < /secure/path/to/app-private-key.pem
+```
+
+Replace the PEM path with the secure key file. GitHub does not expose the value
+of an existing Actions secret; never paste the key into chat or Git.
+
+Merge the reviewed production GitOps Application and values files to GitOps
+`main` first; the proposal workflow requires those paths. Their initial image
+values are intentionally empty until a production release proposal fills them.
+The first push to application `main` with this workflow runs checks, publishes
+an image to production ECR, creates a Git tag, and opens or updates a GitOps
+PR. Those are real external mutations and require prior authorization. A PR
+does not deploy the site. Review the
+[GitOps handoff](https://github.com/darkphotonllc/gitops/blob/staging/README.md#handoff-and-promotion)
+and complete EKS, certificate, ingress, and DNS prerequisites before a
+separately approved registration or sync.
+
+For manual kind registration and deployment prerequisites, including the
+private GitOps repository credential and kind node access to ECR, see the
+[application GitOps runbook](https://github.com/darkphotonllc/gitops/blob/staging/README.md#manual-kind-registration).
+For desktop Podman authentication and image pulling, see the
+[ECR runbook](https://github.com/darkphotonllc/infrastructure/blob/main/docs/operations.md#container-image-registry).
+Desktop authentication does not grant image access to kind nodes.
+
+### kind ECR pull credential
+
+The kind values reference the `ecr-pull` Secret in the `darkphoton` namespace.
+With AWS CLI, Podman, kubectl, an authenticated AWS profile, and the namespace
+already present, preview the credential target from this repository:
+
+```sh
+bash scripts/kind-ecr-pull-secret.sh --account-id <12-digit-account-id>
+```
+
+After confirming the account, region, profile, and kind cluster, append
+`--apply` to **create or update the Kubernetes Secret**. This does not create
+the namespace or sync the application. Options `--profile` and `--region`
+override the defaults (`darkphoton-terraform` and `us-east-1`); China regions
+are not supported. The script
+verifies the authenticated AWS account and refuses to update an owned Secret
+or force a server-side apply conflict. The context name alone does not prove
+cluster identity.
+
+The helper uses a private temporary Podman auth file and removes it on normal
+exit; do not interrupt it with an uncatchable signal. It never writes the token
+to Git. The Kubernetes Secret contains credentials with the AWS identity's ECR
+permissions: restrict access and prefer a pull-only identity. ECR tokens expire
+after 12 hours; rerun the approved apply to renew them. A Secret's presence does
+not prove that a node can pull the image.
+
+Run the offline, mocked helper checks with
+`bash tests/kind-ecr-pull-secret.test.sh`.
+
 ## Pages and content
 
 - `/`: landing page, including `/#about` and `/#contact` navigation sublinks.
