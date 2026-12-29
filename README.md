@@ -95,7 +95,44 @@ checks pass; authorize both operations first. Review and merge the proposal;
 it does not deploy or sync anything. Values changes are read from Git, but a
 changed Application chart revision must also be manually reapplied to kind.
 This workflow does not run on `main` or other branches, publish a production
-image, or create a release. Those delivery steps require separate setup.
+image, or create a release. The separate
+[production workflow](.github/workflows/production.yml) is activated only
+when it is merged to `main`.
+
+### Production release prerequisites
+
+Before merging the production workflow to `main`, review branch and release
+tag protections, production OIDC trust and the publisher's exact workflow
+SHA, the reachable release baseline, and the production ECR repository.
+Create the `gitops-production` environment with branch restrictions and
+`APP_CLIENT_ID` and `APP_PRIVATE_KEY` environment secrets. The chosen App is
+shared with staging and has organization-wide repository access: its private
+key can be used beyond GitOps. Restrict its use and understand that staging and
+production do not have separate App identities.
+
+After verifying that the environment permits only trusted `main` runs, an
+operator can configure these secrets without printing the key:
+
+```sh
+gh api /apps/darkphoton-cross-repo-actions --jq .client_id |
+  gh secret set APP_CLIENT_ID --repo darkphotonllc/app-darkphoton-io --env gitops-production
+gh secret set APP_PRIVATE_KEY --repo darkphotonllc/app-darkphoton-io \
+  --env gitops-production < /secure/path/to/app-private-key.pem
+```
+
+Replace the PEM path with the secure key file. GitHub does not expose the value
+of an existing Actions secret; never paste the key into chat or Git.
+
+Merge the reviewed production GitOps Application and values files to GitOps
+`main` first; the proposal workflow requires those paths. Their initial image
+values are intentionally empty until a production release proposal fills them.
+The first push to application `main` with this workflow runs checks, publishes
+an image to production ECR, creates a Git tag, and opens or updates a GitOps
+PR. Those are real external mutations and require prior authorization. A PR
+does not deploy the site. Review the
+[GitOps handoff](https://github.com/darkphotonllc/gitops/blob/staging/README.md#handoff-and-promotion)
+and complete EKS, certificate, ingress, and DNS prerequisites before a
+separately approved registration or sync.
 
 For manual kind registration and deployment prerequisites, including the
 private GitOps repository credential and kind node access to ECR, see the

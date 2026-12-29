@@ -1,0 +1,84 @@
+name: Production image
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: website-production-${{ github.ref }}
+  queue: max
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: "24"
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+        with:
+          version: v3.19.0
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: helm lint ./chart --strict
+      - run: helm lint ./chart -f chart/values-eks.yaml --strict
+      - run: sh tests/chart-image.test.sh
+      - run: bash tests/kind-ecr-pull-secret.test.sh
+
+  version:
+    needs: verify
+    permissions:
+      contents: read
+    uses: darkphotonllc/.github/.github/workflows/release-version.yml@6f11805dad7b100b6eca47aa9c1d5591bf71b1c2
+
+  publish:
+    needs: [verify, version]
+    permissions:
+      contents: read
+      id-token: write
+    uses: darkphotonllc/.github/.github/workflows/build-publish.yml@6f11805dad7b100b6eca47aa9c1d5591bf71b1c2
+    with:
+      aws-account-id: ${{ vars.AWS_PRODUCTION_ACCOUNT_ID }}
+      aws-region: ${{ vars.AWS_DEFAULT_REGION }}
+      role-arn: ${{ vars.PROD_ECR_ROLE_ARN }}
+      repository: darkphoton
+      image-tag: ${{ format('v{0}', needs.version.outputs.version) }}
+
+  record:
+    needs: [version, publish]
+    permissions:
+      contents: write
+    uses: darkphotonllc/.github/.github/workflows/record-release.yml@6f11805dad7b100b6eca47aa9c1d5591bf71b1c2
+    with:
+      version: ${{ needs.version.outputs.version }}
+      image-digest: ${{ needs.publish.outputs.digest }}
+
+  propose:
+    needs: [publish, record]
+    permissions:
+      contents: read
+    uses: darkphotonllc/.github/.github/workflows/propose-gitops.yml@6f11805dad7b100b6eca47aa9c1d5591bf71b1c2
+    secrets:
+      APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+    with:
+      gitops-owner: darkphotonllc
+      gitops-repository: gitops
+      base-branch: main
+      environment: gitops-production
+      values-file: clusters/darkphoton/site-values.json
+      application-file: clusters/darkphoton/site-application.json
+      chart-repository-url: https://github.com/darkphotonllc/app-darkphoton-io.git
+      image-repository: ${{ needs.publish.outputs.repository }}
+      image-digest: ${{ needs.publish.outputs.digest }}
