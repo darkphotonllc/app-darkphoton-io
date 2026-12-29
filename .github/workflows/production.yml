@@ -7,7 +7,6 @@ on:
 
 concurrency:
   group: website-production-${{ github.ref }}
-  queue: max
 
 permissions: {}
 
