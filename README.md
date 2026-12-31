@@ -1,7 +1,8 @@
 # Darkphoton IT
 
-A static React + TypeScript + Vite company website. No separate API, database,
-runtime environment variables, analytics, remote fonts, or third-party UI services.
+A React + TypeScript + Vite company website with static public pages and an
+invite-only account UI. No application database, analytics, remote fonts, or
+third-party UI services.
 Contact links open the visitor's email application; they do not submit or store data.
 
 ![Website delivery architecture](docs/assets/architecture.svg)
@@ -22,6 +23,24 @@ deployment commands below are examples: publishing images or running
 of the specific operation.
 
 ## Public repository and client-side security
+
+### Account access
+
+`/account` checks only same-origin `/auth/config` and `/auth/session`. Public
+pages make no authentication requests. The platform's Cognito gateway owns
+login, callback, server-side token/session storage and POST logout; no OAuth
+tokens or client secrets belong in this app or browser storage. If the gateway
+is disabled, account access says so; errors are surfaced with retry rather than
+treated as a successful sign-in. Signup is invitation-only, enforced by Cognito.
+Password recovery is on the managed sign-in screen.
+
+The static container returns disabled authentication configuration until
+platform routing is installed. Its CSP permits same-origin connections/forms,
+not external API access. `platformAuth.enabled` defaults to false in Helm;
+enabling it opts into the shared ALB group and needs coordinated platform/
+GitOps rollout. An existing implicit ALB group can require DNS/certificate
+migration; do not enable it as an incidental chart upgrade. See the
+[platform gateway runbook](https://github.com/darkphotonllc/cluster-services-config/blob/main/services/website-auth/README.md).
 
 Treat every committed file and every browser-delivered asset as public. Never
 put credentials, private configuration, customer data, or sensitive identifiers

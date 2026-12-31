@@ -1,5 +1,8 @@
 replicaCount: 2
 
+platformAuth:
+  enabled: false
+
 image:
   repository: darkphoton/site
   tag: "0.1.0"

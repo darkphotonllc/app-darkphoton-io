@@ -7,9 +7,17 @@ metadata:
   name: {{ $name }}
   labels:
     {{- include "darkphoton.labels" . | nindent 4 }}
+  {{- if .Values.platformAuth.enabled }}
+  {{- if and (hasKey .Values.ingress.annotations "alb.ingress.kubernetes.io/group.name") (ne (get .Values.ingress.annotations "alb.ingress.kubernetes.io/group.name") "darkphoton-public") }}
+  {{- fail "platformAuth requires the reviewed darkphoton-public ALB group" }}
+  {{- end }}
+  annotations:
+    {{- merge (dict "alb.ingress.kubernetes.io/group.name" "darkphoton-public") .Values.ingress.annotations | toYaml | nindent 4 }}
+  {{- else }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- end }}
 spec:
   {{- with .Values.ingress.className }}

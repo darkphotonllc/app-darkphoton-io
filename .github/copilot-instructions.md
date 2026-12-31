@@ -10,8 +10,9 @@ A static React 18 + TypeScript + Vite company site, with React Router client-sid
 routing. `src/main.tsx` mounts the app; `src/App.tsx` owns routes, pages and
 navigation; `src/config/site.ts` holds service data and the public email;
 `src/styles.css` and `src/components/Icon.tsx` provide local styling and icons.
-There is no application API, database, runtime configuration, analytics or
-contact form. Email links open the visitor's mail client. Read
+Public pages are static. The `/account` route checks same-origin platform
+authentication endpoints; the platform owns Cognito and server-side sessions.
+There is no application database, analytics or contact form. Email links open the visitor's mail client. Read
 `README.md` and `docs/architecture.md` at the project root for
 the current behavior and deployment boundaries.
 

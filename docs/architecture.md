@@ -9,8 +9,12 @@ The site is a client-rendered React application built by Vite. Its entry point,
 [`src/App.tsx`](../src/App.tsx) defines the pages, legacy client redirects,
 navigation, page titles and route focus/scroll behavior. Service data and the
 public contact address live in [`src/config/site.ts`](../src/config/site.ts).
-There is no backend, data store, contact form or runtime configuration service;
-contact uses `mailto:`.
+There is no application data store or contact form; contact uses `mailto:`.
+The `/account` route alone calls same-origin platform authentication endpoints.
+Public pages remain static and do not check sessions. The platform repository
+owns the isolated Cognito gateway and server-side Redis sessions; the browser
+receives an opaque HttpOnly cookie, not OAuth tokens. Account UI is not a
+server-side authorization boundary for future private APIs.
 
 All browser-delivered code, static assets and Vite client environment variables
 are public, including values embedded at build time. They must not contain
@@ -44,6 +48,14 @@ examples. Deployment examples change remote resources; review and authorize
 them separately.
 
 ## Design and verification
+
+Authentication routing is a separate manual rollout. The website's
+`platformAuth.enabled` gate opts its Ingress into `darkphoton-public`; the
+platform owns the `/auth` Ingress in its own namespace. A change from an
+implicit ALB group requires reviewed DNS/certificate migration. The static
+container reports auth disabled when no gateway route is installed, and its
+CSP permits only same-origin session requests and logout forms. See the
+[platform runbook](https://github.com/darkphotonllc/cluster-services-config/blob/main/services/website-auth/README.md).
 
 [`src/styles.css`](../src/styles.css) defines the existing near-black and cyan
 site theme, responsive layout and focus styles; orbital artwork is CSS.

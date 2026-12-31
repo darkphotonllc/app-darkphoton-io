@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Icon from './components/Icon'
+import Account from './components/Account'
 import { contactEmail, services, type Service } from './config/site'
 
 function Brand() {
@@ -33,6 +34,7 @@ function Header() {
           </div>
           <NavLink to="/services">Services</NavLink>
           <NavLink to="/company">Company</NavLink>
+          <NavLink to="/account">Account</NavLink>
           <NavLink to="/contact" className="nav-contact">Contact Us <Icon name="arrow" /></NavLink>
         </nav>
       </div>
@@ -44,7 +46,7 @@ function RouteEffects() {
   const { pathname, hash } = useLocation()
   useEffect(() => {
     const service = services.find((item) => pathname === `/services/${item.slug}`)
-    const title = service?.name ?? ({ '/': 'Engineering what comes next', '/services': 'Services', '/company': 'Company', '/contact': 'Contact Us' }[pathname] ?? 'Page not found')
+    const title = service?.name ?? ({ '/': 'Engineering what comes next', '/services': 'Services', '/company': 'Company', '/contact': 'Contact Us', '/account': 'Account' }[pathname] ?? 'Page not found')
     document.title = `${title} | Darkphoton IT`
     if (hash) {
       document.getElementById(hash.slice(1))?.scrollIntoView()
@@ -170,6 +172,7 @@ export default function App() {
       <Route path="/services/:slug" element={<ServiceDetail />} />
       <Route path="/company" element={<Company />} />
       <Route path="/contact" element={<Contact />} />
+      <Route path="/account" element={<Account />} />
       <Route path="/about" element={<Navigate to="/company" replace />} />
       <Route path="/ai" element={<Navigate to="/services/genai-ml" replace />} />
       <Route path="/data" element={<Navigate to="/services/data" replace />} />
